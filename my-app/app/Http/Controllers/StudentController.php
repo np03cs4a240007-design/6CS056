@@ -7,12 +7,51 @@ use Illuminate\Http\Request;
 
 class StudentController extends Controller
 {
-    // Display all students
+    // Display student page
     public function index()
     {
-        $students = Student::latest()->paginate(10);
+        return view('students.index');
+    }
 
-        return view('students.index', compact('students'));
+    // Load, search and paginate students (Workshop 5)
+    public function data(Request $request)
+    {
+        // Get search term
+        $search = $request->query('search', '');
+
+        // Get requested page
+        $page = max(1, (int) $request->query('page', 1));
+
+        // Set students per page
+        $perPage = 10;
+
+        // Create student query
+        $query = Student::query();
+
+        // Apply search condition
+        if (!empty($search)) {
+            $query->where('name', 'LIKE', '%' . $search . '%');
+        }
+
+        // Get total number of matching students
+        $totalStudents = $query->count();
+
+        // Calculate last page
+        $lastPage = max(1, (int) ceil($totalStudents / $perPage));
+
+        // Apply pagination using skip() and take()
+        $students = $query
+            ->latest()
+            ->skip(($page - 1) * $perPage)
+            ->take($perPage)
+            ->get();
+
+        // Return students and pagination information as JSON
+        return response()->json([
+            'students' => $students,
+            'current_page' => $page,
+            'last_page' => $lastPage
+        ]);
     }
 
     // Show create student form

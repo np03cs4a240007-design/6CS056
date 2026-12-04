@@ -10,17 +10,42 @@ class CourseController extends Controller
 {
     // Display all courses
     public function index()
-{
-    $user = auth()->user();
+    {
+        $user = auth()->user();
 
-    if ($user->role === 'admin') {
-        $courses = Course::latest()->paginate(10);
-    } else {
-        $courses = $user->courses()->latest()->paginate(10);
+        if ($user->role === 'admin') {
+            $courses = Course::latest()->paginate(10);
+        } else {
+            $courses = $user->courses()->latest()->paginate(10);
+        }
+
+        return view('courses.index', compact('courses'));
     }
 
-    return view('courses.index', compact('courses'));
-}
+    // Search courses (Workshop 5)
+    public function search(Request $request)
+    {
+        // Get the search term
+        $search = $request->query('search', '');
+
+        // Get the currently logged-in user
+        $user = auth()->user();
+
+        // Build the course query
+        if ($user->role === 'admin') {
+            $query = Course::query();
+        } else {
+            $query = $user->courses();
+        }
+
+        // Search courses by title
+        $query->where('title', 'LIKE', '%' . $search . '%');
+
+        // Return matching courses as JSON
+        $courses = $query->latest()->get();
+
+        return response()->json($courses);
+    }
 
     // Show create course form
     public function create()
@@ -31,12 +56,12 @@ class CourseController extends Controller
     // Store new course
     public function store(Request $request)
     {
-       $validated = $request->validate([
-    'title' => 'required|string|max:255',
-    'code' => 'required|string|max:50|unique:courses,code',
-    'description' => 'nullable|string',
-    'duration_weeks' => 'required|integer|min:1',
-]);
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'code' => 'required|string|max:50|unique:courses,code',
+            'description' => 'nullable|string',
+            'duration_weeks' => 'required|integer|min:1',
+        ]);
 
         auth()->user()->courses()->create($validated);
 
@@ -46,46 +71,46 @@ class CourseController extends Controller
 
     // Display a single course
     public function show(Course $course)
-{
-    Gate::authorize('manage-course', $course);
+    {
+        Gate::authorize('manage-course', $course);
 
-    return view('courses.show', compact('course'));
-}
+        return view('courses.show', compact('course'));
+    }
 
     // Show edit course form
     public function edit(Course $course)
-{
-    Gate::authorize('manage-course', $course);
+    {
+        Gate::authorize('manage-course', $course);
 
-    return view('courses.edit', compact('course'));
-}
+        return view('courses.edit', compact('course'));
+    }
 
     // Update course
     public function update(Request $request, Course $course)
-{
-    Gate::authorize('manage-course', $course);
+    {
+        Gate::authorize('manage-course', $course);
 
-    $validated = $request->validate([
-        'title' => 'required|string|max:255',
-        'code' => 'required|string|max:50|unique:courses,code,' . $course->id,
-        'description' => 'nullable|string',
-        'duration_weeks' => 'required|integer|min:1',
-    ]);
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'code' => 'required|string|max:50|unique:courses,code,' . $course->id,
+            'description' => 'nullable|string',
+            'duration_weeks' => 'required|integer|min:1',
+        ]);
 
-    $course->update($validated);
+        $course->update($validated);
 
-    return redirect()->route('courses.index')
-        ->with('success', 'Course updated successfully!');
-}
+        return redirect()->route('courses.index')
+            ->with('success', 'Course updated successfully!');
+    }
 
     // Delete course
     public function destroy(Course $course)
-{
-    Gate::authorize('manage-course', $course);
+    {
+        Gate::authorize('manage-course', $course);
 
-    $course->delete();
+        $course->delete();
 
-    return redirect()->route('courses.index')
-        ->with('success', 'Course deleted successfully!');
-}
+        return redirect()->route('courses.index')
+            ->with('success', 'Course deleted successfully!');
+    }
 }
